@@ -1,8 +1,11 @@
+add_rules("plugin.compile_commands.autoupdate", { outputdir = "." })
+set_languages("c23")
+
 add_rules("mode.debug", "mode.release")
 
 target("c_playground")
-    set_kind("binary")
-    add_files("src/*.c")
+set_kind("binary")
+add_files("src/*.c")
 
 --
 -- If you want to known more usage about xmake, please see https://xmake.io
@@ -72,4 +75,3 @@ target("c_playground")
 --
 -- @endcode
 --
-

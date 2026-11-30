@@ -1,0 +1,16 @@
+[
+{
+  "directory": "/home/leo_zhang/projects/Tools/cpp_tools/c_playground",
+  "arguments": ["/usr/bin/gcc", "-c", "-m64", "-fvisibility=hidden", "-O3", "-std=c23", "-DNDEBUG", "-o", "build/.objs/c_playground/linux/x86_64/release/src/jpg_date.c.o", "src/jpg_date.c"],
+  "file": "src/jpg_date.c"
+},
+{
+  "directory": "/home/leo_zhang/projects/Tools/cpp_tools/c_playground",
+  "arguments": ["/usr/bin/gcc", "-c", "-m64", "-fvisibility=hidden", "-O3", "-std=c23", "-DNDEBUG", "-o", "build/.objs/c_playground/linux/x86_64/release/src/main.c.o", "src/main.c"],
+  "file": "src/main.c"
+},
+{
+  "directory": "/home/leo_zhang/projects/Tools/cpp_tools/c_playground",
+  "arguments": ["/usr/bin/gcc", "-c", "-m64", "-fvisibility=hidden", "-O3", "-std=c23", "-DNDEBUG", "-o", "build/.objs/c_playground/linux/x86_64/release/src/arena_allocator.c.o", "src/arena_allocator.c"],
+  "file": "src/arena_allocator.c"
+}]

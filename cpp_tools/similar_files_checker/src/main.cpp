@@ -5,9 +5,6 @@
 #include <cstring>
 #include <exception>
 #include <filesystem>
-#include <fmt/chrono.h>
-#include <fmt/core.h>
-#include <fmt/ranges.h>
 #include <oneapi/tbb/concurrent_vector.h>
 #include <oneapi/tbb/parallel_for.h>
 #include <print>
@@ -41,8 +38,7 @@
 #include <tbb/parallel_for.h>
 #include <utility>
 
-extern "C"
-{
+extern "C" {
 #include "../include/img_timestamp.h"
 }
 
@@ -104,44 +100,39 @@ find . -maxdepth 1 -type f \( -iname '*.mov' -o -iname '*.mp4' \) | count
 
 using namespace similar_files_checker;
 
-void logFileCreationDateTime(const fs::path &IMG_PATH, const fs::path &VID_PATH)
-{
-    const auto &displayFileInfo = [](const MediaInfo &file)
-    {
-        auto eastern = chr::zoned_time{"America/New_York", file.timestamp};
+void logFileCreationDateTime(const fs::path &IMG_PATH,
+                             const fs::path &VID_PATH) {
+  const auto &displayFileInfo = [](const MediaInfo &file) {
+    auto eastern = chr::zoned_time{"America/New_York", file.timestamp};
 
-        auto local = eastern.get_local_time();
-        auto info = eastern.get_info();
+    auto local = eastern.get_local_time();
+    auto info = eastern.get_info();
 
-        auto day = chr::floor<chr::days>(local);
-        chr::year_month_day date{day};
+    auto day = chr::floor<chr::days>(local);
+    chr::year_month_day date{day};
 
-        auto time = chr::hh_mm_ss{local - day};
+    auto time = chr::hh_mm_ss{local - day};
 
-        std::println("{} -> {:04}-{:02}-{:02} {:02}:{:02}:{:02} {}",
-                     file.path.string(), int(date.year()),
-                     unsigned(date.month()), unsigned(date.day()),
-                     time.hours().count(), time.minutes().count(),
-                     time.seconds().count(), info.abbrev);
-    };
+    std::println("{} -> {:04}-{:02}-{:02} {:02}:{:02}:{:02} {}",
+                 file.path.string(), int(date.year()), unsigned(date.month()),
+                 unsigned(date.day()), time.hours().count(),
+                 time.minutes().count(), time.seconds().count(), info.abbrev);
+  };
 
-    auto images = getImages(IMG_PATH) | rng::to<std::vector<MediaInfo>>();
-    auto vids = getVideos(VID_PATH) | rng::to<std::vector<MediaInfo>>();
-    for (const auto &img : images)
-    {
-        displayFileInfo(img);
-    }
+  auto images = getImages(IMG_PATH) | rng::to<std::vector<MediaInfo>>();
+  auto vids = getVideos(VID_PATH) | rng::to<std::vector<MediaInfo>>();
+  for (const auto &img : images) {
+    displayFileInfo(img);
+  }
 
-    for (const auto &vid : vids)
-    {
-        displayFileInfo(vid);
-    }
+  for (const auto &vid : vids) {
+    displayFileInfo(vid);
+  }
 }
 
-bool file_exists(const char *path)
-{
-    struct stat st;
-    return stat(path, &st) == 0;
+bool file_exists(const char *path) {
+  struct stat st;
+  return stat(path, &st) == 0;
 }
 
 /*
@@ -157,199 +148,171 @@ gdb --tui --args ./build/debug/bin/similar_files_checker -dedup -dedup-path
 -keys 'iphone/iphone_11_15_2023,iphone,le856501_export,export' -output-path
 /home/leo_zhang/Downloads
 */
-int main(int argc, char *argv[])
-{
-    // so OpenCV doesn't spawn its own threads inside yours.
-    cv::setNumThreads(0);
+int main(int argc, char *argv[]) {
+  // so OpenCV doesn't spawn its own threads inside yours.
+  cv::setNumThreads(0);
 
-    // char date[20];
-    // if (argc < 2)
-    // {
-    //     perror("please add a path argument");
-    //     return 1;
-    // }
-    // if (!(argv[1]))
-    // {
-    //     perror("directory not found");
-    //     return 1;
-    // }
-    // bool found = get_img_timestamp(argv[1], date, sizeof date);
-    // printf("%s\n", found ? "date found" : "date not found");
-    // if (found)
-    //     printf("date: %s\n", date);
-    //
-    // return 0;
+  // char date[20];
+  // if (argc < 2)
+  // {
+  //     perror("please add a path argument");
+  //     return 1;
+  // }
+  // if (!(argv[1]))
+  // {
+  //     perror("directory not found");
+  //     return 1;
+  // }
+  // bool found = get_img_timestamp(argv[1], date, sizeof date);
+  // printf("%s\n", found ? "date found" : "date not found");
+  // if (found)
+  //     printf("date: %s\n", date);
+  //
+  // return 0;
 
-    // make sure argv is always -d, -v, -i, or -h
-    /*
-        -di = delete duplicate images
-        -dv = delete duplicate videos
-        -v = group similar video files into their group_ folders
-        -i = group similar img files into their group_ folders
-        -h = show list of available commands
-        -l = log more information on each file
-    */
+  // make sure argv is always -d, -v, -i, or -h
+  /*
+      -di = delete duplicate images
+      -dv = delete duplicate videos
+      -v = group similar video files into their group_ folders
+      -i = group similar img files into their group_ folders
+      -h = show list of available commands
+      -l = log more information on each file
+  */
 
-    argparse::ArgumentParser prog("Similar Files Checker", "1.0",
-                                  argparse::default_arguments::help);
+  argparse::ArgumentParser prog("Similar Files Checker", "1.0",
+                                argparse::default_arguments::help);
 
-    prog.add_argument("-img-path", "--img-path")
-        .help("path to the directory containing images");
+  prog.add_argument("-img-path", "--img-path")
+      .help("path to the directory containing images");
 
-    prog.add_argument("-vid-path", "--vid-path")
-        .help("path to the directory containing videos");
+  prog.add_argument("-vid-path", "--vid-path")
+      .help("path to the directory containing videos");
 
-    prog.add_argument("-dedup-path", "--dedup-path")
-        .help("path to the directory containing duplicate files");
+  prog.add_argument("-dedup-path", "--dedup-path")
+      .help("path to the directory containing duplicate files");
 
-    prog.add_argument("-output-path", "--output-path")
-        .help("path to the directory containing the output log file that "
-              "displays the grouped duplicates and which one is kept (should "
-              "only be used with dedup command)");
+  prog.add_argument("-output-path", "--output-path")
+      .help("path to the directory containing the output log file that "
+            "displays the grouped duplicates and which one is kept (should "
+            "only be used with dedup command)");
 
-    prog.add_argument("-d", "--delete")
-        .help("flag to determine whether to delete the duplicates")
-        .flag();
+  prog.add_argument("-d", "--delete")
+      .help("flag to determine whether to delete the duplicates")
+      .flag();
 
-    std::vector<std::string> keywords;
-    prog.add_argument("-keys", "--keywords")
-        .action(
-            [&keywords](const std::string &s)
-            {
-                keywords = s | rv::split(',') |
-                           rv::filter([](auto &&p) { return !p.empty(); }) |
-                           rng::to<std::vector<std::string>>();
-            })
-        .help("priority folder names (delimited by commas) to determine which "
-              "duplicates to keep (first value takes highest priority and last "
-              "value takes lowest priority)");
+  std::vector<std::string> keywords;
+  prog.add_argument("-keys", "--keywords")
+      .action([&keywords](const std::string &s) {
+        keywords = s | rv::split(',') |
+                   rv::filter([](auto &&p) { return !p.empty(); }) |
+                   rng::to<std::vector<std::string>>();
+      })
+      .help("priority folder names (delimited by commas) to determine which "
+            "duplicates to keep (first value takes highest priority and last "
+            "value takes lowest priority)");
 
-    // make sure only one of the following flags can be passed at a time
-    auto &group = prog.add_mutually_exclusive_group(true);
+  // make sure only one of the following flags can be passed at a time
+  auto &group = prog.add_mutually_exclusive_group(true);
 
-    group.add_argument("-di", "--delete-imgs")
-        .help("delete similar images")
-        .flag(); // default false, true when passed
+  group.add_argument("-di", "--delete-imgs")
+      .help("delete similar images")
+      .flag(); // default false, true when passed
 
-    group.add_argument("-dv", "--delete-vids")
-        .help("delete similar videos")
-        .flag(); // default false, true when passed
+  group.add_argument("-dv", "--delete-vids")
+      .help("delete similar videos")
+      .flag(); // default false, true when passed
 
-    group.add_argument("-v", "--videos")
-        .help("group similar video files")
-        .flag();
+  group.add_argument("-v", "--videos").help("group similar video files").flag();
 
-    group.add_argument("-i", "--images")
-        .help("group similar image files")
-        .flag();
+  group.add_argument("-i", "--images").help("group similar image files").flag();
 
-    group.add_argument("-l", "--log").help("log file creation dates").flag();
+  group.add_argument("-l", "--log").help("log file creation dates").flag();
 
-    group.add_argument("-dedup", "--dedup")
-        .help("group and optionally delete duplicate files (recursively)")
-        .flag();
+  group.add_argument("-dedup", "--dedup")
+      .help("group and optionally delete duplicate files (recursively)")
+      .flag();
 
-    try
-    {
-        prog.parse_args(argc, argv);
-    }
-    catch (const std::exception &err)
-    {
-        std::cerr << err.what() << '\n' << prog;
-        return 1;
-    }
+  try {
+    prog.parse_args(argc, argv);
+  } catch (const std::exception &err) {
+    std::cerr << err.what() << '\n' << prog;
+    return 1;
+  }
 
-    bool deleteImgsFlag = prog.get<bool>("--delete-imgs");
-    bool deleteVidsFlag = prog.get<bool>("--delete-vids");
-    bool groupVideosFlag = prog.get<bool>("--videos");
-    bool groupImagesFlag = prog.get<bool>("--images");
-    bool logFilesFlag = prog.get<bool>("--log");
-    bool deDupFlag = prog.get<bool>("--dedup");
-    bool deleteDupsFlag = prog.get<bool>("--delete");
+  bool deleteImgsFlag = prog.get<bool>("--delete-imgs");
+  bool deleteVidsFlag = prog.get<bool>("--delete-vids");
+  bool groupVideosFlag = prog.get<bool>("--videos");
+  bool groupImagesFlag = prog.get<bool>("--images");
+  bool logFilesFlag = prog.get<bool>("--log");
+  bool deDupFlag = prog.get<bool>("--dedup");
+  bool deleteDupsFlag = prog.get<bool>("--delete");
 
-    bool needsImgs = groupImagesFlag || deleteImgsFlag;
-    bool needsVids = groupVideosFlag || deleteVidsFlag;
-    bool needsDedupPath = deDupFlag;
+  bool needsImgs = groupImagesFlag || deleteImgsFlag;
+  bool needsVids = groupVideosFlag || deleteVidsFlag;
+  bool needsDedupPath = deDupFlag;
 
-    const auto IMGS_PATH = prog.present<std::string>("--img-path");
-    const auto VIDS_PATH = prog.present<std::string>("--vid-path");
-    const auto DEDUP_PATH = prog.present<std::string>("--dedup-path");
-    const auto OUTPUT_PATH = prog.present<std::string>("--output-path");
+  const auto IMGS_PATH = prog.present<std::string>("--img-path");
+  const auto VIDS_PATH = prog.present<std::string>("--vid-path");
+  const auto DEDUP_PATH = prog.present<std::string>("--dedup-path");
+  const auto OUTPUT_PATH = prog.present<std::string>("--output-path");
 
-    if (needsImgs && !IMGS_PATH)
-    {
-        std::cerr << "error: --img-path is required for -i, -di, and -l\n"
-                  << prog;
-        return 1;
-    }
-    if (needsVids && !VIDS_PATH)
-    {
-        std::cerr << "error: --vid-path is required for -v, -dv, and -l\n"
-                  << prog;
-        return 1;
-    }
-    if (needsDedupPath && (!DEDUP_PATH || !OUTPUT_PATH))
-    {
-        std::println(
-            stderr,
-            "error: --dedup-path and --output-path are required for -dedup");
-        return 1;
-    }
+  if (needsImgs && !IMGS_PATH) {
+    std::cerr << "error: --img-path is required for -i, -di, and -l\n" << prog;
+    return 1;
+  }
+  if (needsVids && !VIDS_PATH) {
+    std::cerr << "error: --vid-path is required for -v, -dv, and -l\n" << prog;
+    return 1;
+  }
+  if (needsDedupPath && (!DEDUP_PATH || !OUTPUT_PATH)) {
+    std::println(
+        stderr,
+        "error: --dedup-path and --output-path are required for -dedup");
+    return 1;
+  }
 
-    if (deleteImgsFlag)
-    {
-        deleteImgGroups(IMGS_PATH.value_or(""));
-    }
-    else if (deleteVidsFlag)
-    {
-        deleteVideoGroups(VIDS_PATH.value_or(""));
-    }
-    else if (groupVideosFlag)
-    {
-        ScopedTimer timer("groupVideos execution time");
-        groupVideos(VIDS_PATH.value_or(""));
-    }
-    else if (groupImagesFlag)
-    {
-        ScopedTimer timer("groupImages execution time");
-        groupImages(IMGS_PATH.value_or(""));
-    }
-    else if (logFilesFlag)
-    {
-        logFileCreationDateTime(IMGS_PATH.value_or(""), VIDS_PATH.value_or(""));
-    }
-    else if (deDupFlag)
-    {
-        const int NUM_THREADS = 16;
-        std::vector<fs::path> files = walkDirectoryRecursivelyParallel(
-            DEDUP_PATH.value_or(""), NUM_THREADS);
+  if (deleteImgsFlag) {
+    deleteImgGroups(IMGS_PATH.value_or(""));
+  } else if (deleteVidsFlag) {
+    deleteVideoGroups(VIDS_PATH.value_or(""));
+  } else if (groupVideosFlag) {
+    ScopedTimer timer("groupVideos execution time");
+    groupVideos(VIDS_PATH.value_or(""));
+  } else if (groupImagesFlag) {
+    ScopedTimer timer("groupImages execution time");
+    groupImages(IMGS_PATH.value_or(""));
+  } else if (logFilesFlag) {
+    logFileCreationDateTime(IMGS_PATH.value_or(""), VIDS_PATH.value_or(""));
+  } else if (deDupFlag) {
+    const int NUM_THREADS = 16;
+    std::vector<fs::path> files =
+        walkDirectoryRecursivelyParallel(DEDUP_PATH.value_or(""), NUM_THREADS);
 
-        // std::println("files size: {}", files.size());
+    // std::println("files size: {}", files.size());
 
-        ScopedTimer timer("Total execution time");
+    ScopedTimer timer("Total execution time");
 
-        return findSameSizeFiles(files)
-            .and_then([](const std::vector<fs::path> &paths)
-                      { return findSamePartialHashFiles(paths); })
-            .and_then([](const std::vector<fs::path> &paths)
-                      { return findSameFullHashFiles(paths); })
-            .transform(
-                [&](auto &&dupes)
-                {
-                    handleDuplicates(dupes, deleteDupsFlag, keywords,
-                                     OUTPUT_PATH.value_or(""));
-                    return 0; // success → exit code 0
-                })
-            .transform_error(
-                [](auto &&err)
-                {
-                    std::println(stderr, "error: {}", err);
-                    return 1;
-                })
-            .value_or(1); // error → exit code 1;
-    }
+    return findSameSizeFiles(files)
+        .and_then([](const std::vector<fs::path> &paths) {
+          return findSamePartialHashFiles(paths);
+        })
+        .and_then([](const std::vector<fs::path> &paths) {
+          return findSameFullHashFiles(paths);
+        })
+        .transform([&](auto &&dupes) {
+          handleDuplicates(dupes, deleteDupsFlag, keywords,
+                           OUTPUT_PATH.value_or(""));
+          return 0; // success → exit code 0
+        })
+        .transform_error([](auto &&err) {
+          std::println(stderr, "error: {}", err);
+          return 1;
+        })
+        .value_or(1); // error → exit code 1;
+  }
 
-    return 0;
+  return 0;
 }
 
 /*

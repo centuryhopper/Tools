@@ -1,3 +1,4 @@
+set_license("MIT")
 set_project("similar_files_checker")
 set_version("1.0.0")
 set_xmakever("2.8.5") -- first version with `xmake test`
@@ -40,14 +41,19 @@ if is_mode("debug") then
 	add_defines("_GLIBCXX_ASSERTIONS", "_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST")
 end
 
+add_requireconfs("*", { system = false })
 -- Third-party packages, downloaded and built by xmake on the first build.
 -- OpenCV and FFmpeg take a long time the first time; later builds reuse them.
-add_requires("fmt", "argparse", "blake3", "tbb", "ffmpeg", "xxhash")
+add_requires("argparse", "blake3", "tbb", "xxhash")
+add_requires("ffmpeg", { configs = { shared = true } })
+
+add_requireconfs("opencv.ffmpeg", { override = true, configs = { shared = true } })
+
 add_requires("opencv", { configs = { ffmpeg = true } }) -- video support via FFmpeg
 
 -- Settings shared by the app and the tests.
 add_includedirs("include")
-add_packages("fmt", "argparse", "blake3", "tbb", "ffmpeg", "xxhash", "opencv")
+add_packages("argparse", "blake3", "tbb", "ffmpeg", "xxhash", "opencv")
 
 target("similar_files_checker")
 set_kind("binary")

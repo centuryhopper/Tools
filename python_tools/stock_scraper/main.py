@@ -97,40 +97,6 @@ def build_email_body() -> str:
     return build_html_body(email_body_lst)
 
 
-# def send_email(subject:str, body:str, body_is_html: bool=False):
-#     import smtplib
-#     import ssl
-#     from email.mime.multipart import MIMEMultipart
-#     from email.mime.text import MIMEText
-#     sender_email :str | None = os.getenv('email')
-#     receiver_email :str | None = os.getenv('receiver')
-#     password :str | None = os.getenv('password')
-
-#     if not sender_email or not receiver_email or not password:
-#         raise Exception("values (email, receiver, and/or password) not assigned in the .env")
-
-#     # Create the email content
-#     msg = MIMEMultipart()
-#     msg['From'] = sender_email
-#     msg['To'] = receiver_email
-#     msg['Subject'] = subject
-
-#     # Attach body as HTML or plain text
-#     mime_type = 'html' if body_is_html else 'plain'
-#     msg.attach(MIMEText(body, mime_type))
-
-#     # Set up the secure SSL context
-#     context = ssl.create_default_context()
-
-#     try:
-#         # Establish a secure session with Gmail's SMTP server
-#         with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context) as server:
-#             server.login(sender_email, password)
-#             server.sendmail(sender_email, receiver_email, msg.as_string())
-#             print("Email sent successfully!")
-#     except Exception as e:
-#         print(f"Error: {e}")
-
 if __name__ == "__main__":
     email_body = build_email_body()
     # print(email_body)

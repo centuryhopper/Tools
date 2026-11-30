@@ -2,8 +2,6 @@
 
 #include "../include/structures/VideoHashCache.hpp"
 #include "../include/structures/VideoSimilarity.hpp"
-#include "fmt/core.h"
-#include "fmt/ranges.h"
 #include <expected>
 #include <filesystem>
 #include <opencv2/img_hash/phash.hpp>
