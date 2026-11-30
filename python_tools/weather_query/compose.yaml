@@ -1,0 +1,15 @@
+services:
+  weather_query:
+    container_name: weather_query
+    build:
+      context: .
+      args:
+        TZ: ${TZ:-America/New_York}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/New_York}
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
