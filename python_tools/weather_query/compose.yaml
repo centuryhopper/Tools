@@ -6,6 +6,7 @@ services:
       args:
         TZ: ${TZ:-America/New_York}
     restart: unless-stopped
+    env_file: secrets.env
     environment:
       TZ: ${TZ:-America/New_York}
     logging:
