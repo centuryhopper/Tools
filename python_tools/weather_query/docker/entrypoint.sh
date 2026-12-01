@@ -1,13 +1,9 @@
 #!/bin/sh
 set -e
 
-# cron starts jobs with an empty environment, so save the variables the job
-# needs where run_job.sh can load them.
-export -p | grep -E "^export (NASA_[A-Z_]*|TZ)=" > /app/cron.env
-chmod 600 /app/cron.env
+# supercronic passes the container's environment to jobs, so no cron.env needed.
 
-# Fetch once at startup (the script skips if today's picture already exists).
-/app/docker/run_job.sh || echo "startup fetch failed; cron will retry later"
+# Run once at startup.
+/app/docker/run_job.sh || echo "startup run failed; supercronic will retry on schedule"
 
-echo "cron started — schedule: $(grep -v '^#' /app/docker/crontab | cut -d' ' -f1-5)"
-exec cron -f
+exec supercronic /app/docker/crontab

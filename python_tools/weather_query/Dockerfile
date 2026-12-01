@@ -10,9 +10,16 @@ ENV TZ=${TZ} \
   UV_PYTHON_DOWNLOADS=never
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends cron tzdata \
+  && apt-get install -y --no-install-recommends tzdata \
   && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo "$TZ" > /etc/timezone \
   && rm -rf /var/lib/apt/lists/*
+
+# supercronic: container-friendly cron — jobs inherit the container env and log to stdout.
+ARG SUPERCRONIC_VERSION=v0.2.33
+ARG TARGETARCH
+ADD --chmod=755 \
+  https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-${TARGETARCH} \
+  /usr/local/bin/supercronic
 
 WORKDIR /app
 
@@ -23,10 +30,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY main.py ./
 COPY docker/ ./docker/
-# Strip Windows line endings just in case, then register the cron schedule.
+# Strip Windows line endings just in case.
 RUN sed -i 's/\r$//' docker/* \
-  && chmod +x docker/*.sh \
-  && crontab docker/crontab
+  && chmod +x docker/*.sh
 
 VOLUME ["/data"]
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
