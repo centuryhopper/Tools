@@ -1,0 +1,196 @@
+#include "arduino_secrets.h"
+
+
+#include <WiFiS3.h>
+#include <WiFiUdp.h>
+#include <NTPClient.h>  // install via Library Manager: "NTPClient"
+#include "RTC.h"
+#include <Adafruit_seesaw.h>
+
+Adafruit_seesaw ss(&Wire);
+
+#define WL_CASE(x) \
+  case x: return #x;
+const char* wifiStatusName(uint8_t s) {
+  switch (s) {
+    WL_CASE(WL_IDLE_STATUS)
+    WL_CASE(WL_NO_SSID_AVAIL)
+    WL_CASE(WL_SCAN_COMPLETED)
+    WL_CASE(WL_CONNECTED)
+    WL_CASE(WL_CONNECT_FAILED)
+    WL_CASE(WL_CONNECTION_LOST)
+    WL_CASE(WL_DISCONNECTED)
+    default: return "UNKNOWN";
+  }
+}
+
+/*
+threshold params:
+  moisture level
+*/
+// ---- config ----
+const char* SSID = SECRET_SSID;
+const char* PASS = SECRET_PASS;
+const long UTC_OFFSET = -5 * 3600;  // Orlando, EST (DST not handled)
+
+const int PUMP_PIN = 7;  // relay / MOSFET gate
+
+const int DRY_THRESHOLD = 500;  // a capacitance reading from the seesaw sensor; higher = wetter (calibrate!)
+const int WATER_HOUR = 13, WATER_MIN = 0; // noon sharp
+const unsigned long PUMP_MS = 1000;                   // "x amount" = flow rate * time
+const unsigned long COOLDOWN_MS = 2UL * 3600 * 1000;  // 2 hours in milliseconds (let water soak in before re-checking)
+const unsigned long CHECK_MS = 10000;
+
+WiFiUDP udp;
+NTPClient ntp(udp, "pool.ntp.org", UTC_OFFSET);
+
+unsigned long lastWater = 0, lastCheck = 0;
+bool hasWatered = false;
+int lastWaterDay = -1;
+
+int readMoisture() {
+  long moistureSum = 0;
+  int good=0;
+  for (int i = 0; i < 10; i++) {
+    uint16_t v = ss.touchRead(0);
+    Serial.println(v);
+    if (v >= 200 && v<=2000)
+    {
+      moistureSum += v;
+      good+=1;
+    }
+    delay(50);
+  }
+
+  return good ? moistureSum / good : -1;  // average to smooth noise
+}
+
+void water() {
+  for (int i=0;i<2;i++)
+  {
+    Serial.println("PUMP ON");
+    digitalWrite(PUMP_PIN, HIGH);
+    delay(5000);
+    Serial.println("PUMP OFF");
+    digitalWrite(PUMP_PIN, LOW);
+    delay(2000);
+  }
+  lastWater = millis();
+  hasWatered = true;
+}
+
+void sensorInit() {
+  Wire.end();
+  if (!ss.begin(0x36)) Serial.println("Sensor init failed");  // also software-resets the chip
+  Wire.setClock(50000);
+}
+
+void setup() {
+  Serial.begin(115200);
+  unsigned long t0 = millis();
+  while (!Serial && millis() - t0 < 5000) {}  // wait up to 5 s for the monitor
+  pinMode(PUMP_PIN, OUTPUT);
+  digitalWrite(PUMP_PIN, LOW);  // pump off at boot
+
+#pragma region sensor
+
+  sensorInit();
+  Serial.println("Sensor found");
+
+#pragma endregion
+
+  RTC.begin();
+
+#pragma region wifi
+  WiFi.begin(SSID, PASS);
+  uint8_t wifiStatus;
+  unsigned long wifiStart = millis();
+  while ((wifiStatus = WiFi.status()) != WL_CONNECTED) {
+    if (millis() - wifiStart > 20000) {
+      Serial.println(String("WiFi failed, status: ") + wifiStatus);
+      break;
+    }
+    delay(500);
+  }
+
+  if (wifiStatus == WL_CONNECTED) {
+    Serial.println("WiFi connected");
+  } else {
+    Serial.println(String("WiFi failed, status: ") + wifiStatusName(wifiStatus));
+  }
+
+#pragma endregion
+
+#pragma region synctime
+  // ---- new NTP sync ----
+  ntp.begin();
+  Serial.print("Syncing time");
+  unsigned long start = millis();
+  while (!ntp.forceUpdate() && millis() - start < 15000) {
+    Serial.print(".");
+    delay(500);
+  }
+  Serial.println();
+
+  if (ntp.isTimeSet()) {
+    RTCTime t(ntp.getEpochTime());
+    RTC.setTime(t);
+    Serial.println("RTC synced: " + ntp.getFormattedTime());
+  } else {
+    Serial.println("NTP failed - RTC not set");
+  }
+#pragma endregion
+}
+
+void loop() {
+
+  // Serial.println(String("initial moisture: ")+ss.touchRead(0));
+  // Serial.println(String("avg moisture: ")+readMoisture());
+  // readMoisture();
+  // delay(2000);
+  // // water();
+  
+  // return;
+
+  int moisture = readMoisture();
+  if (moisture < 0)
+  {
+    // sensor error - try again next check
+    digitalWrite(LED_BUILTIN, (millis() / 250) % 2);
+    return;
+  }
+  if (millis() - lastCheck < CHECK_MS) return;
+  lastCheck = millis();
+  // Serial.println(String("millis() - lastCheck: ") + (millis() - lastCheck));
+
+  RTCTime now;
+  RTC.getTime(now);
+  
+  // Serial.println(String("moisture level: ") + moisture);
+  // Serial.println(String("hour: ") + now.getHour());
+  // Serial.println(String("minutes: ") + now.getMinutes());
+  // Serial.println(String("day: ") + now.getDayOfMonth());
+  delay(2000);
+
+
+  bool cooledDown = !hasWatered || millis() - lastWater >= COOLDOWN_MS; // is true during first time the code is uploaded to the board or if it's been more than 2 hours
+
+  // gonna be false if we already watered today
+  bool scheduled = now.getHour() == WATER_HOUR
+                   && now.getMinutes() >= WATER_MIN
+                   && now.getDayOfMonth() != lastWaterDay;
+
+  bool tooDry = moisture < DRY_THRESHOLD;
+// we can still water the plants more than once in a day if it is dry enough
+  if (cooledDown && (scheduled || tooDry)) {
+    Serial.println("watering...");
+    water();
+    lastWaterDay = now.getDayOfMonth();  // counts as today's watering
+  }
+}
+
+
+
+
+
+

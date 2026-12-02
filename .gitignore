@@ -1,6 +1,7 @@
 .DS_Store
 __pycache__
 secrets.py
+arduino_secrets.h
 **/*.env
 secrets.json
 **/script_execution_records/*
