@@ -35,8 +35,9 @@ const long UTC_OFFSET = -5 * 3600;  // Orlando, EST (DST not handled)
 
 const int PUMP_PIN = 7;  // relay / MOSFET gate
 
+const int WET_THRESHOLD = 1015;
 const int DRY_THRESHOLD = 1015;  // a capacitance reading from the seesaw sensor; higher = wetter (calibrate!)
-const int WATER_HOUR = 13, WATER_MIN = 0; // noon sharp
+const int WATER_HOUR = 16, WATER_MIN = 8; // noon sharp
 const unsigned long PUMP_MS = 1000;                   // "x amount" = flow rate * time
 const unsigned long COOLDOWN_MS = 2UL * 3600 * 1000;  // 2 hours in milliseconds (let water soak in before re-checking)
 const unsigned long CHECK_MS = 10000;
@@ -48,6 +49,8 @@ unsigned long lastWater = 0, lastCheck = 0;
 bool hasWatered = false;
 int lastWaterDay = -1;
 bool sensorError = false;
+
+bool hasMoistureSensor = false;
 
 int readMoisture() {
   long moistureSum = 0;
@@ -75,17 +78,32 @@ int readMoisture() {
 }
 
 void water() {
-  // for (int i=0;i<2;i++)
-  int m;
-  while((m = readMoisture()) < 1015)
+  
+  if (hasMoistureSensor)
   {
-    Serial.println(String("current m: ")+m);
-    Serial.println("PUMP ON");
-    digitalWrite(PUMP_PIN, HIGH);
-    delay(5000);
-    Serial.println("PUMP OFF");
-    digitalWrite(PUMP_PIN, LOW);
-    delay(2000);
+    int m;
+    while((m = readMoisture()) < WET_THRESHOLD)
+    {
+      Serial.println(String("current m: ")+m);
+      Serial.println("PUMP ON");
+      digitalWrite(PUMP_PIN, HIGH);
+      delay(15000);
+      Serial.println("PUMP OFF");
+      digitalWrite(PUMP_PIN, LOW);
+      delay(2000);
+    }
+  }
+  else
+  {
+    for (int i=0;i<2;i++)
+    {
+      Serial.println("PUMP ON");
+      digitalWrite(PUMP_PIN, HIGH);
+      delay(30000);
+      Serial.println("PUMP OFF");
+      digitalWrite(PUMP_PIN, LOW);
+      delay(2000);
+    }
   }
   lastWater = millis();
   hasWatered = true;
@@ -106,8 +124,11 @@ void setup() {
 
 #pragma region sensor
 
+if (hasMoistureSensor)
+{
   sensorInit();
   Serial.println("Sensor found");
+}
 
 #pragma endregion
 
@@ -166,15 +187,27 @@ void loop() {
 
   // return;
 
-   if (sensorError) digitalWrite(LED_BUILTIN, LOW);
-  else             digitalWrite(LED_BUILTIN, (millis() / 500) % 2);
+  if (hasMoistureSensor)
+  {
+      if (sensorError)
+      {
+        digitalWrite(LED_BUILTIN, LOW);
+      }
+      else
+      {
+        digitalWrite(LED_BUILTIN, (millis() / 500) % 2);
+      }
+  }
 
   if (millis() - lastCheck < CHECK_MS) return;
   lastCheck = millis();
-  int moisture = readMoisture();
-  if (moisture < 0) return;
-  Serial.println(String("moisture: ") + moisture);
-  // Serial.println(String("millis() - lastCheck: ") + (millis() - lastCheck));
+  int moisture = 100000;
+  if (hasMoistureSensor)
+  {
+    moisture = readMoisture();
+    if (moisture < 0) return;
+    Serial.println(String("moisture: ") + moisture);
+  }
 
   RTCTime now;
   RTC.getTime(now);
@@ -186,16 +219,16 @@ void loop() {
   // needed to give the moisture sensor to recalibrate itself otherwise we'll get 65535 error code reading
   delay(2000);
 
-
   bool cooledDown = !hasWatered || millis() - lastWater >= COOLDOWN_MS; // is true during first time the code is uploaded to the board or if it's been more than 2 hours
+  Serial.println(String("cooledDown: ")+cooledDown);
 
   // gonna be false if we already watered today
   bool scheduled = now.getHour() == WATER_HOUR
                    && now.getMinutes() >= WATER_MIN
                    && now.getDayOfMonth() != lastWaterDay;
 
-  bool tooDry = moisture < DRY_THRESHOLD;
-// we can still water the plants more than once in a day if it is dry enough
+  bool tooDry = hasMoistureSensor && moisture < DRY_THRESHOLD;
+  // we can still water the plants more than once in a day if it is dry enough
   if (cooledDown && (scheduled || tooDry)) {
     Serial.println("watering...");
     water();
