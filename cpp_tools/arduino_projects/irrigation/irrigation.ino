@@ -35,7 +35,7 @@ const long UTC_OFFSET = -5 * 3600;  // Orlando, EST (DST not handled)
 
 const int PUMP_PIN = 7;  // relay / MOSFET gate
 
-const int DRY_THRESHOLD = 500;  // a capacitance reading from the seesaw sensor; higher = wetter (calibrate!)
+const int DRY_THRESHOLD = 1015;  // a capacitance reading from the seesaw sensor; higher = wetter (calibrate!)
 const int WATER_HOUR = 13, WATER_MIN = 0; // noon sharp
 const unsigned long PUMP_MS = 1000;                   // "x amount" = flow rate * time
 const unsigned long COOLDOWN_MS = 2UL * 3600 * 1000;  // 2 hours in milliseconds (let water soak in before re-checking)
@@ -47,13 +47,14 @@ NTPClient ntp(udp, "pool.ntp.org", UTC_OFFSET);
 unsigned long lastWater = 0, lastCheck = 0;
 bool hasWatered = false;
 int lastWaterDay = -1;
+bool sensorError = false;
 
 int readMoisture() {
   long moistureSum = 0;
   int good=0;
   for (int i = 0; i < 10; i++) {
     uint16_t v = ss.touchRead(0);
-    Serial.println(v);
+    // Serial.println(v);
     if (v >= 200 && v<=2000)
     {
       moistureSum += v;
@@ -62,12 +63,23 @@ int readMoisture() {
     delay(50);
   }
 
-  return good ? moistureSum / good : -1;  // average to smooth noise
+  if (!good) {
+    sensorError = true;
+    Serial.println("Sensor stuck - reinitializing");
+    sensorInit();                 // recover instead of staying stuck
+    return -1;
+  }
+  sensorError = false;
+
+  return moistureSum / good;  // average to smooth noise
 }
 
 void water() {
-  for (int i=0;i<2;i++)
+  // for (int i=0;i<2;i++)
+  int m;
+  while((m = readMoisture()) < 1015)
   {
+    Serial.println(String("current m: ")+m);
     Serial.println("PUMP ON");
     digitalWrite(PUMP_PIN, HIGH);
     delay(5000);
@@ -107,7 +119,7 @@ void setup() {
   unsigned long wifiStart = millis();
   while ((wifiStatus = WiFi.status()) != WL_CONNECTED) {
     if (millis() - wifiStart > 20000) {
-      Serial.println(String("WiFi failed, status: ") + wifiStatus);
+      Serial.println(String("WiFi failed, status: ") + wifiStatusName(wifiStatus));
       break;
     }
     delay(500);
@@ -140,6 +152,8 @@ void setup() {
     Serial.println("NTP failed - RTC not set");
   }
 #pragma endregion
+
+
 }
 
 void loop() {
@@ -149,18 +163,17 @@ void loop() {
   // readMoisture();
   // delay(2000);
   // // water();
-  
+
   // return;
 
-  int moisture = readMoisture();
-  if (moisture < 0)
-  {
-    // sensor error - try again next check
-    digitalWrite(LED_BUILTIN, (millis() / 250) % 2);
-    return;
-  }
+   if (sensorError) digitalWrite(LED_BUILTIN, LOW);
+  else             digitalWrite(LED_BUILTIN, (millis() / 500) % 2);
+
   if (millis() - lastCheck < CHECK_MS) return;
   lastCheck = millis();
+  int moisture = readMoisture();
+  if (moisture < 0) return;
+  Serial.println(String("moisture: ") + moisture);
   // Serial.println(String("millis() - lastCheck: ") + (millis() - lastCheck));
 
   RTCTime now;
@@ -170,6 +183,7 @@ void loop() {
   // Serial.println(String("hour: ") + now.getHour());
   // Serial.println(String("minutes: ") + now.getMinutes());
   // Serial.println(String("day: ") + now.getDayOfMonth());
+  // needed to give the moisture sensor to recalibrate itself otherwise we'll get 65535 error code reading
   delay(2000);
 
 
